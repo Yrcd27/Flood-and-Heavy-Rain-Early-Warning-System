@@ -1,0 +1,25 @@
+{
+  "_note": "Values from AI_Project.ipynb evaluation section — test set held-out split.",
+  "test_metrics": {
+    "rmse_mm":  7.8744,
+    "mae_mm":   4.3517,
+    "r2":       0.3150,
+    "mape_pct": 112.5934
+  },
+  "baseline_metrics": {
+    "Persistence":        { "rmse_mm": 9.1221,  "mae_mm": 4.9272, "r2":  0.0808 },
+    "7-day Rolling Mean": { "rmse_mm": 8.5175,  "mae_mm": 5.1541, "r2":  0.1986 },
+    "Global Median":      { "rmse_mm": 10.4868, "mae_mm": 5.5433, "r2": -0.2148 }
+  },
+  "training_info": {
+    "epochs_trained":  null,
+    "batch_size":      64,
+    "optimizer":       "Adam",
+    "learning_rate":   0.001,
+    "loss_function":   "Mean Squared Error",
+    "early_stopping":  true,
+    "train_split_pct": 70,
+    "val_split_pct":   15,
+    "test_split_pct":  15
+  }
+}

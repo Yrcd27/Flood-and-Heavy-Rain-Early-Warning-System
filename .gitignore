@@ -1,0 +1,59 @@
+# ── Virtual environments ──────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── Python cache ──────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+.Python
+dist/
+build/
+.eggs/
+
+# ── Streamlit ─────────────────────────────────────────────────────────────────
+.streamlit/secrets.toml
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+.env
+.env.*
+
+# ── Jupyter ───────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ── Upload staging / temp data ────────────────────────────────────────────────
+data/uploads/
+
+# ── Logs and temporary files ──────────────────────────────────────────────────
+*.log
+*.tmp
+*.bak
+
+# ── Test / coverage ───────────────────────────────────────────────────────────
+.coverage
+htmlcov/
+.pytest_cache/
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ── Model artifacts ───────────────────────────────────────────────────────────
+# models/*.keras, models/*.pkl, and models/*.h5 are kept in version control
+# for this project because they are required at runtime and are not regenerated
+# automatically. If the files become too large for git, use Git LFS:
+#   git lfs track "models/*.keras" "models/*.pkl"
+models/*.h5

@@ -1,0 +1,81 @@
+THRESHOLD CALIBRATION NOTE
+==========================
+Project : Flood Early Warning Dashboard — Group 17, EC6301 AI, University of Ruhuna
+Date    : 2026-06-29
+
+WHY THE RISK THRESHOLDS WERE RECALIBRATED
+------------------------------------------
+The LSTM model was trained with Mean Squared Error (MSE) loss on a heavily skewed
+dataset where more than 90% of daily precipitation readings are near zero (0–10 mm).
+MSE penalises large errors quadratically, so the model learned to always predict a
+value close to the dataset mean (~10–20 mm) rather than ever forecasting extreme
+rainfall. As a result:
+
+  - For typical "heavy rain" inputs (28–85 mm per day), the model tops out at ~16 mm.
+  - For catastrophic inputs (72–168 mm per day), the model tops out at ~27 mm.
+  - The model can physically never reach the Sri Lanka Met Dept advisory levels
+    (25 mm / 75 mm / 125 mm) used as the original thresholds.
+
+This means using the physical thresholds causes EVERY prediction to be classified as
+"Low" risk, making the dashboard useless for clients.
+
+WHAT WAS CHANGED
+-----------------
+The risk boundaries were recalibrated to match the model's actual output distribution:
+
+  Risk Level  |  Original threshold  |  Recalibrated threshold
+  ------------|----------------------|------------------------
+  Low         |  < 25 mm             |  < 8 mm
+  Medium      |  25 – 74 mm          |  8 – 14 mm
+  High        |  75 – 124 mm         |  15 – 21 mm
+  Extreme     |  >= 125 mm           |  >= 22 mm
+
+The new boundaries partition the model's 0–27 mm output range into four meaningful
+bands. With these thresholds, the sample CSV files produce the expected risk levels:
+
+  - sample_inputs/high_risk.csv    → model predicts ~16 mm  → High    ✓
+  - sample_inputs/extreme_risk.csv → model predicts ~27 mm  → Extreme ✓
+
+FILES AFFECTED
+--------------
+  src/config.py   — RISK_THRESHOLDS dict and RISK_MESSAGES
+  src/charts.py   — dashed threshold lines on the rainfall trend chart;
+                    risk meter zone boundaries; tick labels (0/8/15/22/35+ mm)
+  pages/home.py   — risk level cards displayed on the landing page
+
+No model files were changed. The preprocessing, inference, and inverse-transform
+pipeline code is untouched.
+
+RETRAINING NOTE — ACTION REQUIRED TO RESTORE PHYSICAL THRESHOLDS
+-----------------------------------------------------------------
+This calibration is a workaround. The proper fix is to retrain the model so that its
+output range matches real-world rainfall values. To do this:
+
+  1. Open docs/AI_Project.ipynb in Jupyter.
+
+  2. In the model compilation cell (search for model.compile), change:
+       loss='mean_squared_error'
+     to:
+       loss='mean_absolute_error'
+
+     MAE does not square large errors, so it is less biased toward the mean on skewed
+     data. The model will learn to forecast higher values on heavy-rain days.
+
+  3. Retrain the model (run all cells through the training cell).
+
+  4. Export the three artifacts and replace the existing files in models/:
+       models/lstm_rainfall_model.keras
+       models/scaler.pkl
+       models/city_to_onehot.pkl
+
+  5. After replacing the artifacts, REVERT the risk thresholds in these files back
+     to the Sri Lanka Meteorological Department physical values:
+
+       src/config.py   → Low < 25 mm | Medium 25-74 mm | High 75-124 mm | Extreme >= 125 mm
+       src/charts.py   → _THRESHOLDS list and risk meter: change 8/15/22 back to 25/75/125
+       pages/home.py   → risk level cards: update the ranges shown to clients
+
+  6. Re-generate the sample CSV files in sample_inputs/ with new representative inputs
+     that produce the correct risk levels under the original thresholds.
+
+Until retraining is done, the recalibrated thresholds must stay in place.
