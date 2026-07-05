@@ -38,7 +38,7 @@ except Exception:
     _cities = []
     _params = 39329
 
-n = len(_cities) if _ok else 27
+n = 27
 
 # ── HERO ──────────────────────────────────────────────────────────────────────
 dot   = "#16c784" if _ok else "#ff4757"

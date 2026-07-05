@@ -13,8 +13,8 @@ from src.model_service import load_model, load_scaler, load_city_metadata, get_c
 from src.preprocessing import build_input_tensor, dataframe_from_manual_input
 from src.predictor import predict_rainfall
 from src.risk_classifier import classify_risk
-from src.validators import validate_weather_dataframe, validate_manual_row
-from src.sample_data import get_sample_dataframe, write_sample_csv
+from src.validators import validate_weather_dataframe
+from src.sample_data import write_sample_csv
 from src.charts import rainfall_trend, temperature_trend, wind_trend, solar_rain_chart, risk_meter_html
 from src.config import WEATHER_FEATURE_COLS
 
@@ -55,7 +55,17 @@ feature_cols = get_feature_cols(meta)
 
 today  = datetime.date.today()
 dates  = [today - datetime.timedelta(days=6 - i) for i in range(7)]
-sample = get_sample_dataframe()
+day_labels = [f"Day {i}" for i in range(1, 8)]
+
+
+def reset_forecast_state():
+    for key in ["last_result", "last_risk", "last_df", "last_city", "last_dates"]:
+        st.session_state.pop(key, None)
+    for i in range(7):
+        for j in range(len(WEATHER_FEATURE_COLS)):
+            st.session_state.pop(f"r{i}_{j}", None)
+    st.session_state["input_method"] = "Upload CSV"
+    st.session_state["csv_uploader_reset"] = st.session_state.get("csv_uploader_reset", 0) + 1
 
 # ── Page header ───────────────────────────────────────────────────────────────
 st.markdown("""
@@ -108,7 +118,7 @@ st.markdown("""
 </div>""", unsafe_allow_html=True)
 
 if "input_method" not in st.session_state:
-    st.session_state["input_method"] = "Manual Entry"
+    st.session_state["input_method"] = "Upload CSV"
 
 m1, m2, _pad = st.columns([2, 2, 3])
 
@@ -165,15 +175,13 @@ COL_LABELS = {
 }
 
 weather_df: pd.DataFrame | None = None
-input_method = st.session_state.get("input_method", "Manual Entry")
+input_method = st.session_state.get("input_method", "Upload CSV")
 
 if input_method == "Manual Entry":
-    tab_labels = [d.strftime("%d %b") for d in dates]
-    tabs = st.tabs(tab_labels)
+    tabs = st.tabs(day_labels)
     rows = []
     for i, (tab, date) in enumerate(zip(tabs, dates)):
         with tab:
-            s   = sample.iloc[i % len(sample)]
             row = {"date": str(date)}
             ca, cb = st.columns(2)
             for j, col_name in enumerate(WEATHER_FEATURE_COLS):
@@ -181,14 +189,19 @@ if input_method == "Manual Entry":
                 with target:
                     row[col_name] = st.number_input(
                         COL_LABELS.get(col_name, col_name),
-                        value=float(s[col_name]),
+                        value=None,
                         step=0.1, format="%.2f",
+                        placeholder="Enter value",
                         key=f"r{i}_{j}",
                     )
-            for err in validate_manual_row(row, f"Day {i+1}"):
-                st.warning(err, icon=":material/warning:")
             rows.append(row)
-    weather_df = dataframe_from_manual_input(rows)
+    has_any_manual_value = any(
+        row.get(col_name) is not None
+        for row in rows
+        for col_name in WEATHER_FEATURE_COLS
+    )
+    if has_any_manual_value:
+        weather_df = dataframe_from_manual_input(rows)
 
 else:
     sp = write_sample_csv()
@@ -204,7 +217,8 @@ else:
     Required: <code style="font-family:'JetBrains Mono',monospace;color:#14b8a6;font-size:0.75rem;">date</code>
     column plus all 7 weather feature columns.
 </div>""", unsafe_allow_html=True)
-    uploaded = st.file_uploader("CSV file", type=["csv"], label_visibility="collapsed")
+    uploader_key = f"csv_file_{st.session_state.get('csv_uploader_reset', 0)}"
+    uploaded = st.file_uploader("CSV file", type=["csv"], label_visibility="collapsed", key=uploader_key)
     if uploaded:
         try:
             weather_df = pd.read_csv(uploaded)
@@ -245,7 +259,7 @@ if st.button("Generate forecast", type="primary", use_container_width=True, icon
                         "last_risk":   risk,
                         "last_df":     weather_df.copy(),
                         "last_city":   selected_city,
-                        "last_dates":  [d.strftime("%d %b") for d in dates],
+                        "last_dates":  [f"Day {i}" for i in range(1, len(weather_df) + 1)],
                     })
                 except Exception as e:
                     st.error("Something went wrong while generating the forecast. Please check your input data and try again.", icon=":material/error:")
@@ -350,6 +364,5 @@ else:
 
     st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
     if st.button("New forecast", icon=":material/refresh:"):
-        for k in ["last_result","last_risk","last_df","last_city","last_dates"]:
-            st.session_state.pop(k, None)
+        reset_forecast_state()
         st.rerun()
